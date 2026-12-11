@@ -6,7 +6,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Anything" />
-  <title>index</title>
+  <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Anything</title>
 
   <!-- Fonts: Instrument Serif (display), Geist (UI/body), JetBrains Mono (code only) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -421,6 +426,26 @@
     .md-render pre { background: var(--bg-canvas); border: 1px solid var(--border-hairline); padding: 12px; border-radius: var(--radius-sm); overflow-x: auto; margin: 0.6rem 0; }
 
 
+
+    /* ==================== AI: chats, applied changes, board mini chat ==================== */
+    .ai-chat-select { padding: 7px 10px; font-size: 13px; min-width: 0; max-width: 240px; text-overflow: ellipsis; }
+    .ai-applied { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-hairline); display: flex; flex-direction: column; gap: 6px; }
+    .ai-applied-row { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
+    .ai-applied-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ai-applied-act { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
+    .board-ai-toggle { top: 12px; left: 12px; padding: 6px 12px 6px 10px; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-primary); }
+    .board-ai-toggle:hover { background: var(--bg-elevated); }
+    .board-ai-toggle.hidden { display: none; }
+    .board-ai {
+      position: absolute; top: 12px; left: 12px; z-index: 25;
+      width: min(380px, calc(100% - 24px)); max-height: calc(100% - 104px);
+      display: flex; flex-direction: column; overflow: hidden;
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg); box-shadow: var(--shadow-float);
+    }
+    .board-ai.hidden { display: none; }
+    .board-ai-messages { flex: 1; min-height: 120px; max-height: 340px; overflow-y: auto; padding: 12px; }
+
     /* ==================== SYSTEM OVERRIDES (type scale, radii, borders) ==================== */
     body *, body *::before, body *::after { border-color: var(--border-hairline); }
     body .text-xs { font-size: 13px; line-height: 1.45; }
@@ -744,6 +769,23 @@
                   <div id="inkCatcher" class="ink-catcher"></div>
                 </div>
 
+                <button id="boardAiToggle" type="button" onclick="toggleBoardAi(true)" class="ink-pill board-ai-toggle">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span data-ru="Спросить ИИ" data-en="Ask AI">Спросить ИИ</span>
+                </button>
+                <div id="boardAiPanel" class="board-ai hidden">
+                  <div class="flex items-center gap-1.5 p-2.5 border-b">
+                    <select class="ai-chat-select field-input flex-1" onchange="onChatSelect(this)" aria-label="Chat"></select>
+                    <button onclick="newAiChat()" class="p-2 btn-ghost" data-ru="Новый чат" data-en="New chat" data-tr-attr="title" title="Новый чат"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="toggleBoardAi(false)" class="p-2 btn-subtle" aria-label="Close"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                  <div id="boardAiMessages" class="board-ai-messages space-y-3 text-xs"></div>
+                  <div class="p-2.5 border-t flex items-end gap-2">
+                    <textarea id="boardAiInput" rows="1" class="flex-1 px-3 py-2 text-xs field-input resize-none max-h-24" data-ru="Спросите про доску или проект…" data-en="Ask about the board or project…" data-tr-attr="placeholder" placeholder="Спросите про доску или проект…"></textarea>
+                    <button onclick="sendAiMessage('board')" data-ai-send class="p-2 btn-accent shrink-0" aria-label="Send"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+
                 <div id="boardZoom" class="ink-pill board-zoom" role="group">
                   <button type="button" class="ink-btn" data-zoom="out"><i data-lucide="minus"></i></button>
                   <button type="button" class="ink-btn zoom-label" data-zoom="reset"><span id="boardZoomLabel">100%</span></button>
@@ -781,21 +823,22 @@
           <!-- ==================== 5. ANYTHING AI FULL VIEW ==================== -->
           <section id="screen-ai" class="screen hidden max-w-4xl mx-auto view-animate">
             <div class="card-panel flex flex-col h-[calc(100dvh-136px)] md:h-[calc(100dvh-116px)] overflow-hidden">
-              <div class="px-5 py-3.5 border-b flex items-center justify-between" style="border-color: var(--border-hairline);">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-7 h-7 rounded-lg surface-elevated border flex items-center justify-center">
-                    <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-                  </div>
-                  <div>
-                    <div class="text-xs font-semibold">Anything AI</div>
-                    <div id="aiEngineLabel" class="text-[11px] font-mono" style="color: var(--text-muted);">Free Open Gateway</div>
-                  </div>
+              <div class="px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-sm font-medium">Anything AI</div>
+                  <div id="aiEngineLabel" class="text-[11px]" style="color: var(--text-muted);">Free Open Gateway</div>
                 </div>
-                <button onclick="clearAiHistory()" class="px-3 py-1.5 text-xs btn-ghost" data-i18n="clearChatBtn">Очистить</button>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <select class="ai-chat-select field-input" onchange="onChatSelect(this)" aria-label="Chat"></select>
+                  <button onclick="newAiChat()" class="p-2 btn-ghost" data-ru="Новый чат" data-en="New chat" data-tr-attr="title" title="Новый чат"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="renameAiChat()" class="p-2 btn-ghost" data-ru="Переименовать" data-en="Rename" data-tr-attr="title" title="Переименовать"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="deleteAiChat()" class="p-2 btn-ghost" data-ru="Удалить чат" data-en="Delete chat" data-tr-attr="title" title="Удалить чат"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="clearAiHistory()" class="px-3 py-1.5 text-xs btn-ghost" data-i18n="clearChatBtn">Очистить</button>
+                </div>
               </div>
 
               <div class="px-4 py-2.5 border-b flex flex-wrap gap-2" style="border-color: var(--border-hairline);">
-                <button onclick="sendPresetPrompt('full', 'Создай минималистичную HTML-страницу портфолио в тёмной монохромной палитре (#0A0A0B). Верни полный код в блоке ```html.')" class="px-2.5 py-1 text-[11px] btn-ghost" data-i18n="presetHtml">Сгенерировать HTML-страницу</button>
+                <button onclick="sendPresetPrompt('full', 'Создай минималистичную HTML-страницу портфолио и сохрани её как файл portfolio.html. Если не хватает деталей, сначала задай один вопрос.')" class="px-2.5 py-1 text-[11px] btn-ghost" data-i18n="presetHtml">Сгенерировать HTML-страницу</button>
                 <button onclick="sendPresetPrompt('full', 'Составь лаконичный план запуска веб-проекта на GitHub Pages из 5 шагов.')" class="px-2.5 py-1 text-[11px] btn-ghost" data-i18n="presetPlan">План запуска проекта</button>
               </div>
 
@@ -804,7 +847,7 @@
               <div class="p-3.5 border-t" style="border-color: var(--border-hairline);">
                 <div class="flex items-end gap-2">
                   <textarea id="fullAiInput" rows="1" class="flex-1 px-3.5 py-2.5 text-xs md:text-sm field-input resize-none max-h-32" placeholder="Опишите задачу или попросите написать HTML/CSS/JS код..." data-i18n-placeholder="aiInputPh"></textarea>
-                  <button onclick="sendAiMessage('full')" class="p-2.5 btn-accent shrink-0" aria-label="Send">
+                  <button onclick="sendAiMessage('full')" data-ai-send class="p-2.5 btn-accent shrink-0" aria-label="Send">
                     <i data-lucide="arrow-up" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -848,7 +891,10 @@
               <!-- Signed In State -->
               <div id="loggedInBlock" class="hidden pt-4 border-t flex flex-wrap items-center justify-between gap-3" style="border-color: var(--border-hairline);">
                 <span id="cloudStatusDetail" class="text-xs font-mono" style="color: var(--text-muted);" data-i18n="cloudRealtime">Синхронизация с облаком активна</span>
-                <button onclick="handleSignOut()" class="px-3.5 py-1.5 text-xs btn-ghost" data-i18n="signOutBtn">Выйти</button>
+                <div class="flex items-center gap-2">
+                  <button onclick="syncNow()" class="px-3.5 py-1.5 text-xs btn-ghost" data-ru="Синхронизировать сейчас" data-en="Sync now">Синхронизировать сейчас</button>
+                  <button onclick="handleSignOut()" class="px-3.5 py-1.5 text-xs btn-ghost" data-i18n="signOutBtn">Выйти</button>
+                </div>
               </div>
             </div>
 
@@ -882,29 +928,59 @@
             <!-- Anything AI Provider -->
             <div class="card-panel p-5 md:p-6 space-y-4">
               <div>
-                <h3 class="text-xs font-medium uppercase tracking-wider" style="color: var(--text-muted);" data-i18n="aiSettingsTitle">Anything AI</h3>
-                <p class="text-xs mt-1" style="color: var(--text-muted);" data-i18n="aiSettingsSub">Встроенный открытый ИИ работает сразу без ключа. При желании можно указать свой OpenAI-совместимый API или локальный Ollama.</p>
+                <h3 class="text-xs font-medium" style="color: var(--text-muted);">Anything AI</h3>
+                <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-muted);" data-ru="Для работы с кодом подключите Gemini: ИИ будет видеть проект, помнить диалог и сам вносить изменения в файлы. Встроенный бесплатный ИИ слабее и бывает недоступен." data-en="For code work connect Gemini: the AI sees the project, remembers the conversation and edits files itself. The free built-in AI is weaker and sometimes unavailable.">Для работы с кодом подключите Gemini.</p>
               </div>
               <div class="flex gap-2">
-                <button onclick="setAiProvider('builtin')" id="aiProvBuiltin" class="flex-1 py-2 px-3 text-xs transition" data-i18n="aiBuiltinOpt">Встроенный бесплатный ИИ</button>
-                <button onclick="setAiProvider('custom')" id="aiProvCustom" class="flex-1 py-2 px-3 text-xs transition" data-i18n="aiCustomOpt">Свой API / Ollama</button>
+                <button onclick="setAiProvider('builtin')" id="aiProvBuiltin" class="flex-1 py-2 px-3 text-xs transition" data-ru="Встроенный" data-en="Built-in">Встроенный</button>
+                <button onclick="setAiProvider('gemini')" id="aiProvGemini" class="flex-1 py-2 px-3 text-xs transition">Gemini</button>
+                <button onclick="setAiProvider('custom')" id="aiProvCustom" class="flex-1 py-2 px-3 text-xs transition" data-ru="Свой API" data-en="Custom API">Свой API</button>
               </div>
+
+              <div id="geminiFields" class="hidden space-y-3 pt-1">
+                <p class="text-xs leading-relaxed" style="color: var(--text-muted);" data-ru="Ключ создаётся бесплатно в Google AI Studio (aistudio.google.com/apikey). Подписка Gemini в приложении и API-ключ это разные вещи. Ключ хранится только на этом устройстве, на другом его нужно ввести отдельно." data-en="Create a key for free in Google AI Studio (aistudio.google.com/apikey). The Gemini app subscription and the API key are separate things. The key is stored on this device only; enter it again on other devices.">Ключ создаётся в Google AI Studio.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="text-[11px] block mb-1" style="color: var(--text-muted);">API key</label>
+                    <input id="geminiKey" type="password" autocomplete="off" class="w-full px-3 py-2 text-xs field-input" placeholder="AIza..." />
+                  </div>
+                  <div>
+                    <label class="text-[11px] block mb-1" style="color: var(--text-muted);" data-ru="Модель" data-en="Model">Модель</label>
+                    <input id="geminiModel" type="text" list="geminiModels" class="w-full px-3 py-2 text-xs field-input" value="gemini-3.8-flash" />
+                    <datalist id="geminiModels">
+                      <option value="gemini-3.8-flash"></option>
+                      <option value="gemini-3.5-flash"></option>
+                      <option value="gemini-3.5-flash-lite"></option>
+                      <option value="gemini-3.1-flash-lite"></option>
+                    </datalist>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="saveGeminiSettings()" class="px-4 py-2 text-xs btn-accent" data-i18n="saveBtn">Сохранить</button>
+                  <button onclick="testAiConnection()" class="px-4 py-2 text-xs btn-ghost" data-ru="Проверить связь" data-en="Test connection">Проверить связь</button>
+                  <span id="aiTestResult" class="text-xs" style="color: var(--text-muted);"></span>
+                </div>
+              </div>
+
               <div id="customAiFields" class="hidden space-y-3 pt-1">
                 <div>
-                  <label class="text-[11px] font-mono block mb-1" style="color: var(--text-muted);">Endpoint URL</label>
-                  <input id="customAiUrl" type="text" class="w-full px-3 py-2 text-xs font-mono field-input" value="https://openrouter.ai/api/v1/chat/completions" />
+                  <label class="text-[11px] block mb-1" style="color: var(--text-muted);">Endpoint URL (OpenAI-compatible)</label>
+                  <input id="customAiUrl" type="text" class="w-full px-3 py-2 text-xs field-input" value="https://openrouter.ai/api/v1/chat/completions" />
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label class="text-[11px] font-mono block mb-1" style="color: var(--text-muted);">Model</label>
-                    <input id="customAiModel" type="text" class="w-full px-3 py-2 text-xs font-mono field-input" value="qwen/qwen-2.5-72b-instruct:free" />
+                    <label class="text-[11px] block mb-1" style="color: var(--text-muted);">Model</label>
+                    <input id="customAiModel" type="text" class="w-full px-3 py-2 text-xs field-input" value="qwen/qwen-2.5-72b-instruct:free" />
                   </div>
                   <div>
-                    <label class="text-[11px] font-mono block mb-1" style="color: var(--text-muted);">API Key (optional)</label>
-                    <input id="customAiKey" type="password" class="w-full px-3 py-2 text-xs font-mono field-input" placeholder="sk-..." />
+                    <label class="text-[11px] block mb-1" style="color: var(--text-muted);">API key</label>
+                    <input id="customAiKey" type="password" class="w-full px-3 py-2 text-xs field-input" placeholder="sk-..." />
                   </div>
                 </div>
-                <button onclick="saveAiSettings()" class="px-4 py-2 text-xs btn-accent" data-i18n="saveBtn">Сохранить</button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="saveAiSettings()" class="px-4 py-2 text-xs btn-accent" data-i18n="saveBtn">Сохранить</button>
+                  <button onclick="testAiConnection()" class="px-4 py-2 text-xs btn-ghost" data-ru="Проверить связь" data-en="Test connection">Проверить связь</button>
+                </div>
               </div>
             </div>
           </section>
@@ -924,10 +1000,10 @@
           </div>
 
           <div class="px-4 py-2.5 border-b space-y-2" style="border-color: var(--border-hairline);">
-            <label class="flex items-center justify-between text-xs cursor-pointer">
-              <span style="color: var(--text-muted);" data-i18n="contextCheck">Контекст открытого документа</span>
-              <input type="checkbox" id="aiIncludeContext" checked class="accent-zinc-400" />
-            </label>
+            <div class="flex items-center gap-1.5">
+              <select class="ai-chat-select field-input flex-1" onchange="onChatSelect(this)" aria-label="Chat"></select>
+              <button onclick="newAiChat()" class="p-2 btn-ghost" data-ru="Новый чат" data-en="New chat" data-tr-attr="title" title="Новый чат"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+            </div>
             <div id="aiQuickChips" class="flex flex-wrap gap-1.5"></div>
           </div>
 
@@ -936,7 +1012,7 @@
           <div class="p-3 border-t pb-16 sm:pb-3" style="border-color: var(--border-hairline);">
             <div class="flex items-end gap-2">
               <textarea id="sideAiInput" rows="1" class="flex-1 px-3 py-2 text-xs field-input resize-none max-h-24" placeholder="Запрос к Anything AI..." data-i18n-placeholder="sideAiPh"></textarea>
-              <button onclick="sendAiMessage('side')" class="p-2 btn-accent shrink-0" aria-label="Send">
+              <button onclick="sendAiMessage('side')" data-ai-send class="p-2 btn-accent shrink-0" aria-label="Send">
                 <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -1067,6 +1143,12 @@
       getFirestore,
       doc,
       setDoc,
+      getDoc,
+      deleteDoc,
+      writeBatch,
+      collection,
+      query,
+      where,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -1487,12 +1569,39 @@ document.body.appendChild(node);`
       notes: starter.notes,
       boardCards: starter.boardCards,
       boardInk: [],
-      aiMessages: [],
+      chats: [],
+      activeChatId: null,
+      aiBusy: false,
+      boardAiOpen: false,
+      gemini: { key: '', model: 'gemini-3.8-flash' },
       activeNoteId: starter.notes[0].id,
       mediaBlobUrls: {},
       lastSyncedAt: 0,
       isApplyingRemote: false
     };
+
+    // state.aiMessages is the message list of the ACTIVE chat (old code keeps working)
+    Object.defineProperty(state, 'aiMessages', {
+      configurable: true, enumerable: true,
+      get() { return activeChat().messages; },
+      set(v) { activeChat().messages = Array.isArray(v) ? v : []; }
+    });
+
+    function tr(ru, en) { return state.lang === 'ru' ? ru : en; }
+    function newChatObj(title) {
+      return { id: 'chat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: title || '', createdAt: Date.now(), updatedAt: Date.now(), messages: [], fileIds: [] };
+    }
+    function activeChat() {
+      let c = state.chats.find(x => x.id === state.activeChatId);
+      if (!c) {
+        c = [...state.chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+        if (!c) { c = newChatObj(''); state.chats.push(c); }
+        state.activeChatId = c.id;
+      }
+      if (!Array.isArray(c.messages)) c.messages = [];
+      if (!Array.isArray(c.fileIds)) c.fileIds = [];
+      return c;
+    }
 
     // ==================== LOCAL STORAGE & INDEXEDDB ====================
     function lsGet(key, fallback = null) {
@@ -1510,7 +1619,8 @@ document.body.appendChild(node);`
         notes: state.notes,
         boardCards: state.boardCards,
         boardInk: state.boardInk,
-        aiMessages: state.aiMessages,
+        chats: state.chats,
+        activeChatId: state.activeChatId,
         updatedAt: Date.now()
       });
     }
@@ -1522,14 +1632,21 @@ document.body.appendChild(node);`
         state.notes = saved.notes || [];
         state.boardCards = saved.boardCards || [];
         state.boardInk = Array.isArray(saved.boardInk) ? saved.boardInk : [];
-        state.aiMessages = saved.aiMessages || [];
+        state.chats = Array.isArray(saved.chats) ? saved.chats : [];
+        if (!state.chats.length && Array.isArray(saved.aiMessages) && saved.aiMessages.length) {
+          const legacy = newChatObj('Чат');
+          legacy.messages = saved.aiMessages;
+          state.chats = [legacy];
+        }
+        state.activeChatId = saved.activeChatId || null;
       } else {
         const fresh = buildStarterData();
         state.files = fresh.files;
         state.notes = fresh.notes;
         state.boardCards = fresh.boardCards;
         state.boardInk = [];
-        state.aiMessages = [];
+        state.chats = [];
+        state.activeChatId = null;
       }
       state.activeNoteId = state.notes[0]?.id || null;
       state.viewerFileId = null;
@@ -1576,87 +1693,327 @@ document.body.appendChild(node);`
     const db = getFirestore(fbApp);
     let unsubCloud = null;
 
-    function getCloudDoc(uid) {
-      return doc(db, 'users', uid, 'workspace', 'data');
+    // ==================== CLOUD SYNC v2: one document per item ====================
+    // users/{uid}/workspace/i_<type>_<id>        head document {h:1,k,t,id,rev,n,d?}
+    // users/{uid}/workspace/c_<type>_<id>_<n>    chunk documents for payloads larger than CHUNK chars
+    // (the old single document "data" is only read once, for migration)
+    const CHUNK = 300000;
+    const MAX_BLOB_BYTES = 8 * 1024 * 1024;
+    const SYNC = { meta: {}, uid: null, inflight: {}, queue: Promise.resolve(), initialDone: false, lastError: '', pushing: false, again: false, warned: {} };
+
+    const wsDoc = (uid, id) => doc(db, 'users', uid, 'workspace', id);
+    const safeKey = (x) => String(x).replace(/[^A-Za-z0-9_-]/g, '-');
+    const entKey = (t, id) => `${t}_${safeKey(id)}`;
+
+    function hash53(str) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
     }
 
-    function buildCloudPayload() {
-      const safeFiles = state.files.map(f => {
-        const copy = {
-          id: f.id,
-          name: f.name,
-          ext: f.ext,
-          mime: f.mime || 'text/plain',
-          size: f.size || 0,
-          updatedAt: f.updatedAt || Date.now()
-        };
-        if (typeof f.content === 'string') copy.content = f.content.slice(0, 220000);
-        if (typeof f.dataUrl === 'string' && f.dataUrl.length > 0 && f.dataUrl.length < 160000) copy.dataUrl = f.dataUrl;
-        return copy;
+    function serFile(f) {
+      const o = { id: f.id, name: f.name, ext: f.ext, mime: f.mime || 'text/plain', size: f.size || 0, updatedAt: f.updatedAt || 0 };
+      if (typeof f.content === 'string') o.content = f.content;
+      if (f.dataUrl) o.dataUrl = f.dataUrl;
+      if (typeof o.content !== 'string' && !o.dataUrl) o.blob = true;
+      return JSON.stringify(o);
+    }
+    const serNote = (n) => JSON.stringify(n);
+    const serBoard = () => JSON.stringify({ cards: state.boardCards, ink: state.boardInk });
+    const serChat = (c) => JSON.stringify({ id: c.id, title: c.title || '', createdAt: c.createdAt, updatedAt: c.updatedAt, fileIds: c.fileIds || [], messages: c.messages });
+    const isBlobFile = (f) => typeof f.content !== 'string' && !f.dataUrl;
+
+    function collectLocal() {
+      const m = new Map();
+      const add = (t, id, p) => m.set(entKey(t, id), { t, id, p, h: hash53(p) });
+      state.files.forEach(f => add('file', f.id, serFile(f)));
+      state.notes.forEach(n => add('note', n.id, serNote(n)));
+      add('board', 'main', serBoard());
+      state.chats.forEach(c => { if (c.messages && c.messages.length) add('chat', c.id, serChat(c)); });
+      return m;
+    }
+
+    function localHash(t, id) {
+      if (t === 'file') { const f = state.files.find(x => x.id === id); return f ? hash53(serFile(f)) : null; }
+      if (t === 'note') { const n = state.notes.find(x => x.id === id); return n ? hash53(serNote(n)) : null; }
+      if (t === 'board') return hash53(serBoard());
+      if (t === 'chat') { const c = state.chats.find(x => x.id === id); return c && c.messages.length ? hash53(serChat(c)) : null; }
+      if (t === 'blob') { const f = state.files.find(x => x.id === id); return f ? String(f.size || 0) : null; }
+      return null;
+    }
+
+    const metaKey = (uid) => 'anything_sync_meta_' + uid;
+    const saveMeta = () => { if (SYNC.uid) lsSet(metaKey(SYNC.uid), SYNC.meta); };
+
+    function getBlobFromIDB(id) {
+      return new Promise((resolve) => {
+        if (!idb) return resolve(null);
+        try {
+          const req = idb.transaction('blobs', 'readonly').objectStore('blobs').get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch { resolve(null); }
       });
-      return {
-        email: state.user?.email || '',
-        updatedAt: Date.now(),
-        files: safeFiles,
-        notes: state.notes.slice(0, 100),
-        boardCards: state.boardCards.slice(0, 120),
-        ...inkCloudField(),
-        aiMessages: state.aiMessages.slice(-80)
-      };
     }
 
-    async function pushCloud() {
-      if (!state.user || state.user.isAnonymous || state.isApplyingRemote) return;
-      try {
-        setSyncStatus('saving');
-        const payload = buildCloudPayload();
-        await setDoc(getCloudDoc(state.user.uid), payload, { merge: true });
-        state.lastSyncedAt = payload.updatedAt;
-        setSyncStatus('synced');
-      } catch {
-        setSyncStatus('local');
+    function dataUrlToBlob(u) {
+      const i = u.indexOf(',');
+      const mime = (u.slice(5, i).split(';')[0]) || 'application/octet-stream';
+      const bin = atob(u.slice(i + 1));
+      const arr = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+      return new Blob([arr], { type: mime });
+    }
+
+    async function writeChunks(uid, key, chunks, rev) {
+      for (let i = 0; i < chunks.length; i += 6) {
+        const b = writeBatch(db);
+        for (let j = i; j < Math.min(i + 6, chunks.length); j++) {
+          b.set(wsDoc(uid, `c_${key}_${j}`), { k: key, i: j, rev, d: chunks[j] });
+        }
+        await b.commit();
       }
     }
 
-    const debouncedCloudPush = debounce(pushCloud, 700);
+    async function deleteChunks(uid, key, from, to) {
+      for (let j = from; j < to; j++) { try { await deleteDoc(wsDoc(uid, `c_${key}_${j}`)); } catch {} }
+    }
+
+    async function upsertEntity(uid, key, e) {
+      const rev = Date.now();
+      const chunks = [];
+      for (let i = 0; i < e.p.length; i += CHUNK) chunks.push(e.p.slice(i, i + CHUNK));
+      if (!chunks.length) chunks.push('');
+      SYNC.inflight[key] = rev;
+      if (chunks.length > 1) await writeChunks(uid, key, chunks, rev);
+      await setDoc(wsDoc(uid, 'i_' + key), { h: 1, k: key, t: e.t, id: e.id, rev, n: chunks.length, d: chunks.length === 1 ? chunks[0] : '' });
+      const prevN = (SYNC.meta[key] && SYNC.meta[key].n) || 1;
+      if (prevN > 1 && prevN > chunks.length) await deleteChunks(uid, key, chunks.length > 1 ? chunks.length : 0, prevN);
+      SYNC.meta[key] = { r: rev, h: e.h, n: chunks.length };
+    }
+
+    async function deleteEntity(uid, key) {
+      const n = (SYNC.meta[key] && SYNC.meta[key].n) || 1;
+      await deleteDoc(wsDoc(uid, 'i_' + key));
+      if (n > 1) await deleteChunks(uid, key, 0, n);
+      delete SYNC.meta[key];
+    }
+
+    async function pushBlobs(uid) {
+      for (const f of state.files) {
+        if (!isBlobFile(f)) continue;
+        const key = entKey('blob', f.id);
+        const m = SYNC.meta[key];
+        if (m && m.h === String(f.size || 0)) continue;
+        const blob = await getBlobFromIDB(f.id);
+        if (!blob) continue;
+        if (blob.size > MAX_BLOB_BYTES) {
+          if (!SYNC.warned[f.id]) { SYNC.warned[f.id] = 1; showToast(tr(`«${f.name}» больше 8 МБ и не попадёт в облако`, `"${f.name}" is over 8 MB and will not be synced`)); }
+          continue;
+        }
+        const dataUrl = await readFileAsDataURL(blob);
+        await upsertEntity(uid, key, { t: 'blob', id: f.id, p: dataUrl, h: String(f.size || 0) });
+      }
+    }
+
+    function canSync() {
+      return !!(state.user && !state.user.isAnonymous && SYNC.uid === state.user.uid && SYNC.initialDone);
+    }
+
+    async function pushCloud() {
+      if (!canSync()) return;
+      if (SYNC.pushing) { SYNC.again = true; return; }
+      SYNC.pushing = true;
+      try {
+        setSyncStatus('saving');
+        const uid = SYNC.uid;
+        const local = collectLocal();
+        for (const [key, e] of local) {
+          const m = SYNC.meta[key];
+          if (m && m.h === e.h) continue;
+          await upsertEntity(uid, key, e);
+        }
+        await pushBlobs(uid);
+        const wantedBlobs = new Set(state.files.filter(isBlobFile).map(f => entKey('blob', f.id)));
+        for (const key of Object.keys(SYNC.meta)) {
+          if (local.has(key) || wantedBlobs.has(key)) continue;
+          await deleteEntity(uid, key);
+        }
+        saveMeta();
+        SYNC.lastError = '';
+        state.lastSyncedAt = Date.now();
+        setSyncStatus('synced');
+      } catch (err) {
+        handleSyncError(err);
+      } finally {
+        SYNC.pushing = false;
+        if (SYNC.again) { SYNC.again = false; debouncedCloudPush(); }
+      }
+    }
+
+    const debouncedCloudPush = debounce(pushCloud, 1500);
+
+    window.syncNow = async function () {
+      if (!state.user || state.user.isAnonymous) { showToast(tr('Сначала войдите в аккаунт', 'Sign in first')); return; }
+      Object.keys(SYNC.meta).forEach(k => { SYNC.meta[k].h = ''; });
+      SYNC.lastError = '';
+      await pushCloud();
+      showToast(SYNC.lastError ? tr('Не удалось синхронизировать', 'Sync failed') : tr('Всё отправлено в облако', 'Everything is in the cloud'));
+    };
+
+    function handleSyncError(err) {
+      const code = (err && (err.code || err.message)) || String(err);
+      SYNC.lastError = String(code);
+      setSyncStatus('local');
+      if (!SYNC.warned.err) {
+        SYNC.warned.err = 1;
+        showToast(String(code).includes('permission')
+          ? tr('Облако отклонило запись: проверьте правила Firestore', 'Cloud rejected the write: check Firestore rules')
+          : tr('Ошибка облака: ', 'Cloud error: ') + code);
+      }
+    }
+
+    async function fetchChunks(uid, key, n, rev) {
+      const docs = await Promise.all(Array.from({ length: n }, (_, i) => getDoc(wsDoc(uid, `c_${key}_${i}`))));
+      let out = '';
+      for (const d of docs) {
+        if (!d.exists()) return null;
+        const v = d.data();
+        if (v.rev !== rev) return null;
+        out += v.d;
+      }
+      return out;
+    }
+
+    function removeLocal(t, id) {
+      if (t === 'file') { state.files = state.files.filter(f => f.id !== id); delete state.mediaBlobUrls[id]; if (state.viewerFileId === id) state.viewerFileId = null; }
+      else if (t === 'note') { state.notes = state.notes.filter(n => n.id !== id); if (!state.notes.find(n => n.id === state.activeNoteId)) state.activeNoteId = state.notes[0]?.id || null; }
+      else if (t === 'chat') { state.chats = state.chats.filter(c => c.id !== id); if (state.activeChatId === id) state.activeChatId = null; }
+    }
+
+    async function applyPayload(t, id, payload) {
+      if (t === 'file') {
+        const o = JSON.parse(payload); delete o.blob;
+        const i = state.files.findIndex(f => f.id === o.id);
+        if (i >= 0) state.files[i] = o; else state.files.unshift(o);
+      } else if (t === 'note') {
+        const o = JSON.parse(payload);
+        const i = state.notes.findIndex(n => n.id === o.id);
+        if (i >= 0) state.notes[i] = o; else state.notes.unshift(o);
+      } else if (t === 'board') {
+        const o = JSON.parse(payload);
+        state.boardCards = o.cards || [];
+        state.boardInk = o.ink || [];
+        if (typeof INK !== 'undefined') INK.history = [];
+      } else if (t === 'chat') {
+        const o = JSON.parse(payload);
+        const i = state.chats.findIndex(c => c.id === o.id);
+        if (i >= 0) state.chats[i] = o; else state.chats.push(o);
+      } else if (t === 'blob') {
+        const blob = dataUrlToBlob(payload);
+        saveBlobToIDB(id, blob);
+        state.mediaBlobUrls[id] = URL.createObjectURL(blob);
+      }
+    }
+
+    async function pullEntity(uid, d) {
+      let payload;
+      if (d.n > 1) {
+        payload = await fetchChunks(uid, d.k, d.n, d.rev);
+        if (payload == null) return false;
+      } else payload = d.d;
+      await applyPayload(d.t, d.id, payload);
+      const h = d.t === 'blob' ? String(state.files.find(f => f.id === d.id)?.size ?? 0) : (localHash(d.t, d.id) || hash53(payload));
+      SYNC.meta[d.k] = { r: d.rev, h, n: d.n };
+      return true;
+    }
+
+    async function migrateLegacy(uid) {
+      const flag = 'anything_legacy_done_' + uid;
+      try { if (localStorage.getItem(flag)) return false; } catch {}
+      let changed = false;
+      try {
+        const snap = await getDoc(wsDoc(uid, 'data'));
+        if (snap.exists()) {
+          const r = snap.data();
+          (r.files || []).forEach(f => { if (!state.files.find(x => x.id === f.id)) { state.files.push(f); changed = true; } });
+          (r.notes || []).forEach(n => { if (!state.notes.find(x => x.id === n.id)) { state.notes.push(n); changed = true; } });
+          (r.boardCards || []).forEach(c => { if (!state.boardCards.find(x => x.id === c.id)) { state.boardCards.push(c); changed = true; } });
+          if (Array.isArray(r.aiMessages) && r.aiMessages.length && !state.chats.some(c => c.messages.length)) {
+            const c = newChatObj('Импортированный чат'); c.messages = r.aiMessages; state.chats.push(c); changed = true;
+          }
+        }
+        try { localStorage.setItem(flag, '1'); } catch {}
+      } catch {}
+      return changed;
+    }
+
+    async function handleSnap(snap) {
+      const uid = SYNC.uid;
+      if (!uid) return;
+      let touched = false;
+      for (const ch of snap.docChanges()) {
+        const d = ch.doc.data();
+        const key = d.k;
+        if (!key) continue;
+        if (ch.type === 'removed') {
+          if (SYNC.meta[key]) { removeLocal(d.t, d.id); delete SYNC.meta[key]; touched = true; }
+          continue;
+        }
+        if (ch.doc.metadata.hasPendingWrites) continue;
+        if (SYNC.inflight[key] === d.rev) continue;
+        const m = SYNC.meta[key];
+        if (m && m.r >= d.rev) continue;
+        if (m && localHash(d.t, d.id) !== m.h) continue;      // unsynced local edit wins and will be pushed
+        if (await pullEntity(uid, d)) touched = true;
+      }
+      if (!snap.metadata.fromCache && !SYNC.initialDone) {
+        const present = new Set(snap.docs.map(x => x.data().k));
+        for (const key of Object.keys(SYNC.meta)) {
+          if (present.has(key)) continue;
+          const t = key.split('_')[0];
+          if (t !== 'blob') {
+            const id = (SYNC.meta[key] && SYNC.meta[key].id) || null;
+            const found = [...state.files, ...state.notes, ...state.chats].find(x => entKey(t, x.id) === key);
+            if (found) removeLocal(t, found.id);
+          }
+          delete SYNC.meta[key];
+          touched = true;
+        }
+        if (await migrateLegacy(uid)) touched = true;
+        SYNC.initialDone = true;
+        debouncedCloudPush();
+      }
+      if (touched) {
+        saveMeta();
+        saveLocalWorkspace();
+        await restoreBlobsFromIDB();
+        renderAll();
+        if (state.currentScreen === 'viewer' && state.viewerFileId && state.files.find(f => f.id === state.viewerFileId)) openFileViewer(state.viewerFileId);
+        else if (state.currentScreen === 'viewer') navigateTo('files');
+        renderChatSelects();
+      }
+      state.lastSyncedAt = Date.now();
+      SYNC.lastError = '';
+      setSyncStatus('synced');
+    }
 
     function subscribeCloud(uid) {
       if (unsubCloud) { unsubCloud(); unsubCloud = null; }
-      unsubCloud = onSnapshot(getCloudDoc(uid), async (snap) => {
-        if (!snap.exists()) {
-          await pushCloud();
-          return;
-        }
-        const remote = snap.data();
-        if (!remote || (remote.updatedAt && remote.updatedAt <= state.lastSyncedAt)) {
-          setSyncStatus('synced');
-          return;
-        }
-
-        state.isApplyingRemote = true;
-        try {
-          if (Array.isArray(remote.files)) {
-            const localMap = new Map(state.files.map(f => [f.id, f]));
-            state.files = remote.files.map(rf => {
-              const lf = localMap.get(rf.id);
-              return { ...rf, dataUrl: rf.dataUrl || (lf ? lf.dataUrl : '') };
-            });
-          }
-          if (Array.isArray(remote.notes)) state.notes = remote.notes;
-          if (Array.isArray(remote.boardCards)) state.boardCards = remote.boardCards;
-          if (Array.isArray(remote.boardInk)) { state.boardInk = remote.boardInk; INK.history = []; }
-          if (Array.isArray(remote.aiMessages)) state.aiMessages = remote.aiMessages;
-          if (!state.notes.find(n => n.id === state.activeNoteId)) state.activeNoteId = state.notes[0]?.id || null;
-
-          state.lastSyncedAt = remote.updatedAt || Date.now();
-          saveLocalWorkspace();
-          await restoreBlobsFromIDB();
-          renderAll();
-          setSyncStatus('synced');
-        } finally {
-          state.isApplyingRemote = false;
-        }
-      }, () => setSyncStatus('local'));
+      SYNC.uid = uid;
+      SYNC.initialDone = false;
+      SYNC.lastError = '';
+      SYNC.meta = lsGet(metaKey(uid), {}) || {};
+      const q = query(collection(db, 'users', uid, 'workspace'), where('h', '==', 1));
+      unsubCloud = onSnapshot(q,
+        (snap) => { SYNC.queue = SYNC.queue.then(() => handleSnap(snap)).catch(handleSyncError); },
+        (err) => handleSyncError(err));
     }
 
     async function initAuthAndSync() {
@@ -1668,6 +2025,11 @@ document.body.appendChild(node);`
         document.getElementById('customAiUrl').value = state.customAi.url;
         document.getElementById('customAiModel').value = state.customAi.model;
         document.getElementById('customAiKey').value = state.customAi.key;
+      }
+      if (prefs.gemini) {
+        state.gemini = { ...state.gemini, ...prefs.gemini };
+        document.getElementById('geminiKey').value = state.gemini.key || '';
+        document.getElementById('geminiModel').value = state.gemini.model || 'gemini-3.8-flash';
       }
       if (prefs.aiProvider) setAiProvider(prefs.aiProvider, false);
 
@@ -1690,6 +2052,7 @@ document.body.appendChild(node);`
           subscribeCloud(fbUser.uid);
         } else {
           if (unsubCloud) { unsubCloud(); unsubCloud = null; }
+          SYNC.uid = null; SYNC.initialDone = false;
           state.user = { uid: 'guest', email: null, isAnonymous: true };
           loadLocalWorkspace('guest');
           await restoreBlobsFromIDB();
@@ -1725,7 +2088,9 @@ document.body.appendChild(node);`
 
       const detail = document.getElementById('cloudStatusDetail');
       if (detail) {
-        if (status === 'synced' && state.lastSyncedAt) {
+        if (SYNC.lastError) {
+          detail.textContent = tr('Ошибка облака: ', 'Cloud error: ') + SYNC.lastError;
+        } else if (status === 'synced' && state.lastSyncedAt) {
           const t = new Date(state.lastSyncedAt).toLocaleTimeString(state.lang === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           detail.textContent = `${i18n[state.lang].cloudRealtime} · ${t}`;
         } else {
@@ -1839,7 +2204,8 @@ document.body.appendChild(node);`
         theme: state.theme,
         lang: state.lang,
         aiProvider: state.aiProvider,
-        customAi: state.customAi
+        customAi: state.customAi,
+        gemini: state.gemini
       });
     }
 
@@ -1895,6 +2261,7 @@ document.body.appendChild(node);`
       if (state.currentScreen === 'files') renderFiles();
       if (state.currentScreen === 'notes') renderNotes();
       if (state.currentScreen === 'board') renderBoard();
+      renderChatSelects();
       renderAiMessages();
       lucide.createIcons();
     }
@@ -1904,7 +2271,7 @@ document.body.appendChild(node);`
       document.getElementById('statFiles').textContent = state.files.length;
       document.getElementById('statNotes').textContent = state.notes.length;
       document.getElementById('statBoard').textContent = state.boardCards.length;
-      document.getElementById('statAi').textContent = state.aiMessages.length;
+      document.getElementById('statAi').textContent = state.chats.reduce((n, c) => n + (c.messages ? c.messages.length : 0), 0);
     }
 
     function renderRecentList() {
@@ -3070,8 +3437,8 @@ document.body.appendChild(node);`
       let chips = [];
       if (state.currentScreen === 'viewer') {
         chips = [
-          { label: i18n[state.lang].chipImprove, prompt: 'Улучши этот код: сделай строгий минималистичный дизайн и чистую структуру. Верни полный код в блоке ```html.' },
-          { label: i18n[state.lang].chipFix, prompt: 'Проверь код на ошибки и исправь их. Верни исправленную версию.' }
+          { label: i18n[state.lang].chipImprove, prompt: 'Улучши дизайн этого файла: строгий минимализм, аккуратная типографика, больше воздуха. Внеси изменения прямо в файл.' },
+          { label: i18n[state.lang].chipFix, prompt: 'Проверь код на ошибки и адаптивность и исправь их прямо в файле.' }
         ];
       } else if (state.currentScreen === 'notes') {
         chips = [
@@ -3080,8 +3447,8 @@ document.body.appendChild(node);`
         ];
       } else {
         chips = [
-          { label: i18n[state.lang].presetHtml, prompt: 'Создай минималистичную HTML-страницу в тёмной монохромной палитре (#0A0A0B). Верни полный код в блоке ```html.' },
-          { label: i18n[state.lang].chipIdeas, prompt: 'Предложи идеи развития проекта на основе карточек.' }
+          { label: i18n[state.lang].presetHtml, prompt: 'Создай минималистичную HTML-страницу и сохрани её как новый файл. Если не хватает деталей, сначала задай один вопрос.' },
+          { label: i18n[state.lang].chipIdeas, prompt: 'Посмотри на доску и файлы и предложи, что делать дальше.' }
         ];
       }
       window._sideChips = chips;
@@ -3102,146 +3469,457 @@ document.body.appendChild(node);`
       sendAiMessage(source);
     };
 
-    function getActiveContext() {
-      if (!document.getElementById('aiIncludeContext')?.checked) return '';
-      if (state.currentScreen === 'viewer' && state.viewerFileId) {
-        const f = state.files.find(x => x.id === state.viewerFileId);
-        if (f && f.content) return `\n\n[Active File: ${f.name}]\n\`\`\`${f.ext}\n${f.content}\n\`\`\``;
-      } else if (state.currentScreen === 'notes' && state.activeNoteId) {
-        const n = state.notes.find(x => x.id === state.activeNoteId);
-        if (n) return `\n\n[Active Note: ${n.title}]\n${n.content}`;
-      } else if (state.currentScreen === 'board') {
-        const txt = state.boardCards.map(c => `- ${c.title}: ${c.content || ''}`).join('\n');
-        if (txt) return `\n\n[Project Board]\n${txt}`;
-      }
-      return '';
+    // ==================== AI: chats, context, providers, actions ====================
+    const AI_UNDO = new Map();
+    const TEXT_EXTS = ['html', 'css', 'js', 'json', 'md', 'txt'];
+    const MIME_BY_EXT = { html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json', md: 'text/markdown', txt: 'text/plain' };
+
+    function snippet(x, n) { x = String(x || ''); return x.length > n ? x.slice(0, n) + '…' : x; }
+    function chatTitle(c) { return c.title || tr('Новый чат', 'New chat'); }
+
+    function renderChatSelects() {
+      const cur = activeChat().id;
+      const list = [...state.chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const opts = list.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${escapeHtml(chatTitle(c))}</option>`).join('')
+        + `<option value="__new">+ ${tr('Новый чат', 'New chat')}</option>`;
+      document.querySelectorAll('.ai-chat-select').forEach(sel => { sel.innerHTML = opts; });
     }
 
-    window.sendAiMessage = async function(source) {
-      const inputEl = document.getElementById(source === 'full' ? 'fullAiInput' : 'sideAiInput');
-      const userText = inputEl.value.trim();
-      if (!userText) return;
-      inputEl.value = '';
-
-      const uId = 'msg-' + Date.now();
-      await saveRecord('aiMessages', uId, { id: uId, role: 'user', text: userText, createdAt: Date.now() });
-      renderAiMessages();
-      updateHomeStats();
-      showTyping(true);
-
-      const prompt = userText + (source === 'side' ? getActiveContext() : '');
-      const sysPrompt = `You are Anything AI, a concise senior software engineer and product assistant. Respond in ${state.lang === 'ru' ? 'Russian' : 'English'}. No emojis. When providing HTML, CSS, or JS code, wrap the complete runnable file in a single markdown block \`\`\`html ... \`\`\`.`;
-
-      let reply = null;
-      try {
-        if (state.aiProvider === 'custom' && state.customAi.url) {
-          reply = await callCustomAi(prompt, sysPrompt);
-        } else {
-          reply = await callPollinationsGateway(prompt, sysPrompt);
-        }
-      } catch {
-        reply = generateLocalFallbackReply(userText);
-      }
-
-      const aId = 'msg-' + (Date.now() + 1);
-      await saveRecord('aiMessages', aId, { id: aId, role: 'assistant', text: reply, createdAt: Date.now() + 1 });
-      showTyping(false);
-      renderAiMessages();
-      updateHomeStats();
+    window.onChatSelect = function (sel) {
+      if (sel.value === '__new') { newAiChat(); return; }
+      state.activeChatId = sel.value;
+      saveLocalWorkspace();
+      renderChatSelects(); renderAiMessages();
     };
 
-    async function callPollinationsGateway(prompt, sysPrompt) {
-      const models = ['openai', 'mistral', 'qwen'];
-      for (const model of models) {
+    window.newAiChat = function () {
+      const cur = activeChat();
+      if (!cur.messages.length) { renderChatSelects(); renderAiMessages(); return; }
+      const c = newChatObj('');
+      state.chats.push(c);
+      state.activeChatId = c.id;
+      saveLocalWorkspace();
+      renderChatSelects(); renderAiMessages();
+    };
+
+    window.renameAiChat = function () {
+      const c = activeChat();
+      const t = prompt(tr('Название чата', 'Chat name'), chatTitle(c));
+      if (t === null) return;
+      c.title = t.trim().slice(0, 80);
+      c.updatedAt = Date.now();
+      saveLocalWorkspace(); debouncedCloudPush(); renderChatSelects();
+    };
+
+    window.deleteAiChat = function () {
+      const c = activeChat();
+      if (!confirm(tr('Удалить этот чат? Файлы проекта останутся.', 'Delete this chat? Project files stay.'))) return;
+      state.chats = state.chats.filter(x => x.id !== c.id);
+      state.activeChatId = null;
+      activeChat();
+      saveLocalWorkspace(); debouncedCloudPush();
+      renderChatSelects(); renderAiMessages(); updateHomeStats();
+    };
+
+    window.toggleBoardAi = function (force) {
+      state.boardAiOpen = typeof force === 'boolean' ? force : !state.boardAiOpen;
+      document.getElementById('boardAiPanel').classList.toggle('hidden', !state.boardAiOpen);
+      document.getElementById('boardAiToggle').classList.toggle('hidden', state.boardAiOpen);
+      if (state.boardAiOpen) { renderChatSelects(); renderAiMessages(); }
+    };
+
+    function setAiBusy(b) {
+      state.aiBusy = b;
+      document.querySelectorAll('[data-ai-send]').forEach(btn => { btn.disabled = b; btn.style.opacity = b ? '0.5' : ''; });
+    }
+
+    function buildWorkspaceContext(userText) {
+      const chat = activeChat();
+      const scr = state.currentScreen;
+      const out = [`CURRENT SCREEN: ${scr}`];
+      out.push(`FILES (${state.files.length}):`);
+      state.files.slice(0, 80).forEach(f => out.push(`- ${f.name} (${f.ext}, ${formatBytes(f.size || 0)})`));
+
+      const focus = [];
+      const addFocus = (id) => { if (id && !focus.includes(id)) focus.push(id); };
+      if (scr === 'viewer') addFocus(state.viewerFileId);
+      (chat.fileIds || []).slice(-4).forEach(addFocus);
+      const low = String(userText || '').toLowerCase();
+      state.files.forEach(f => { if (f.name && low.includes(f.name.toLowerCase())) addFocus(f.id); });
+      let budget = 120000;
+      for (const id of focus) {
+        const f = state.files.find(x => x.id === id);
+        if (!f || typeof f.content !== 'string') continue;
+        const body = f.content.slice(0, Math.min(60000, budget));
+        budget -= body.length;
+        out.push(`\n=== FILE ${f.name}${scr === 'viewer' && state.viewerFileId === id ? ' (OPEN IN THE EDITOR NOW)' : ''} ===\n${body}\n=== END FILE ===`);
+        if (budget <= 0) break;
+      }
+
+      out.push(`\nNOTES (${state.notes.length}):`);
+      state.notes.slice(0, 40).forEach(n => out.push(`- ${n.title || 'Untitled'}: ${snippet(n.content, 200)}`));
+      if (scr === 'notes') {
+        const n = state.notes.find(x => x.id === state.activeNoteId);
+        if (n) out.push(`\n=== NOTE OPEN NOW: ${n.title} ===\n${snippet(n.content, 20000)}\n=== END NOTE ===`);
+      }
+
+      out.push(`\nBOARD (${state.boardCards.length} cards; ${state.boardInk.length} hand-drawn strokes that you cannot see):`);
+      state.boardCards.slice(0, 60).forEach(c => {
+        const f = c.fileId ? state.files.find(x => x.id === c.fileId) : null;
+        out.push(`- [${c.type}] "${c.title}" at (${Math.round(c.x)}, ${Math.round(c.y)})${f ? ' file=' + f.name : ''}${c.content ? ': ' + snippet(c.content, 400) : ''}`);
+      });
+      return out.join('\n');
+    }
+
+    function buildSystemPrompt(userText) {
+      const lang = state.lang === 'ru' ? 'Russian' : 'English';
+      const rules = `You are Anything AI, the assistant built into the "Anything" workspace: files with a live HTML/CSS/JS editor and preview, notes, and a free-form project board. You can read the workspace snapshot below and you change the workspace directly by emitting action tags. The user sees your changes immediately.
+
+HOW TO ACT
+- You receive the whole conversation; use it. Keep decisions made earlier (topic, structure, style) unless the user changes them.
+- When the user asks to create or change a site, page, script, stylesheet or any file: do the work, do not only describe it. Output the COMPLETE new file as <file name="chess.html">...full contents...</file>. For a small edit of an existing file you may use <patch name="chess.html"><find>exact existing text</find><replace>new text</replace></patch>; the find text must occur exactly once in that file.
+- NEVER put code in the chat text outside these tags. The chat text is a short human message of 1 to 4 sentences: what you did and what to check. Plain text, no markdown headings, no emojis.
+- If the request is ambiguous or a key detail is missing (topic, audience, which file to change), ask ONE short clarifying question and make NO changes.
+- Other actions: <note title="Title">markdown text</note> creates a note; <card title="Title">short text</card> adds a card to the project board.
+- Supported file types: html, css, js, json, md, txt. A website is one self-contained .html file with inline CSS and JS unless the user asks for several files.
+- Design of anything you build: strict minimalism, warm off-white background, one restrained accent colour, one display typeface and one text typeface, generous whitespace, 4/8 px spacing grid, thin 1px borders, mobile-first fluid typography with clamp(), semantic HTML, accessible contrast. No emojis, no purple-blue gradients, no glass cards, no stock marketing phrases, no lorem ipsum: write real, specific content in the user's language.
+- When editing, preserve everything the user did not ask to change.
+Reply language: ${lang}.`;
+      return rules + '\n\n=== WORKSPACE SNAPSHOT ===\n' + buildWorkspaceContext(userText);
+    }
+
+    function buildHistory(chat) {
+      const msgs = chat.messages.filter(m => !m.error);
+      const picked = [];
+      let total = 0;
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        let t = m.text || '';
+        if (m.role !== 'user' && m.applied && m.applied.length) {
+          t += '\n[Applied: ' + m.applied.map(a => `${a.created ? 'created' : 'updated'} ${a.name}`).join(', ') + ']';
+        }
+        total += t.length;
+        if (total > 90000 && picked.length >= 2) break;
+        picked.unshift({ role: m.role === 'user' ? 'user' : 'assistant', text: t });
+      }
+      while (picked.length && picked[0].role !== 'user') picked.shift();
+      return picked;
+    }
+
+    function mergeRoles(history) {
+      const out = [];
+      history.forEach(h => {
+        if (out.length && out[out.length - 1].role === h.role) out[out.length - 1].text += '\n\n' + h.text;
+        else out.push({ ...h });
+      });
+      return out;
+    }
+
+    async function callGemini(system, history) {
+      if (!state.gemini.key) throw new Error(tr('не указан ключ Gemini API (Настройки → Anything AI)', 'Gemini API key is missing (Settings → Anything AI)'));
+      const model = (state.gemini.model || 'gemini-3.8-flash').trim();
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 180000);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.gemini.key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: mergeRoles(history).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+            generationConfig: { maxOutputTokens: 60000 }
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(`Gemini ${res.status}: ${(data && data.error && data.error.message) || res.statusText}`);
+        const cand = data && data.candidates && data.candidates[0];
+        const text = ((cand && cand.content && cand.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        if (!text) throw new Error(data && data.promptFeedback && data.promptFeedback.blockReason ? 'Gemini blocked: ' + data.promptFeedback.blockReason : 'Gemini: empty reply (' + ((cand && cand.finishReason) || '?') + ')');
+        return { text, truncated: cand.finishReason === 'MAX_TOKENS' };
+      } finally { clearTimeout(tid); }
+    }
+
+    async function callOpenAiCompat(url, key, model, system, history, timeoutMs) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (key) headers['Authorization'] = `Bearer ${key}`;
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), timeoutMs || 120000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST', headers, signal: ctrl.signal,
+          body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...mergeRoles(history).map(m => ({ role: m.role, content: m.text }))] })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const ch = data && data.choices && data.choices[0];
+        const text = ch && ch.message && ch.message.content;
+        if (!text) throw new Error('empty reply');
+        return { text, truncated: ch.finish_reason === 'length' };
+      } finally { clearTimeout(tid); }
+    }
+
+    async function callPollinations(system, history) {
+      const sys = system.length > 28000 ? system.slice(0, 28000) + '\n[snapshot truncated]' : system;
+      let lastErr = null;
+      for (const model of ['openai', 'mistral', 'qwen']) {
         try {
-          const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 14000);
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), 60000);
           const res = await fetch('https://text.pollinations.ai/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              model,
-              messages: [
-                { role: 'system', content: sysPrompt },
-                { role: 'user', content: prompt }
-              ]
-            })
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+            body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...mergeRoles(history).map(m => ({ role: m.role, content: m.text }))] })
           });
           clearTimeout(tid);
           if (res.ok) {
             const text = (await res.text()).trim();
-            if (text && !text.startsWith('<!DOCTYPE') && !text.includes('502 Bad Gateway')) return text;
+            if (text && !text.startsWith('<!DOCTYPE') && !text.includes('502 Bad Gateway')) return { text, truncated: false };
           }
-        } catch {}
+        } catch (e) { lastErr = e; }
       }
-      throw new Error('Gateway unavailable');
+      throw new Error(tr('бесплатный встроенный ИИ сейчас недоступен. Подключите Gemini в настройках', 'the free built-in AI is unavailable. Connect Gemini in Settings') + (lastErr ? ` (${lastErr.message})` : ''));
     }
 
-    async function callCustomAi(prompt, sysPrompt) {
-      const headers = { 'Content-Type': 'application/json' };
-      if (state.customAi.key) headers['Authorization'] = `Bearer ${state.customAi.key}`;
-      const res = await fetch(state.customAi.url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: state.customAi.model || 'qwen/qwen-2.5-72b-instruct:free',
-          messages: [
-            { role: 'system', content: sysPrompt },
-            { role: 'user', content: prompt }
-          ]
-        })
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data?.choices?.[0]?.message?.content || generateLocalFallbackReply(prompt);
+    async function callAiModel(system, history) {
+      if (state.aiProvider === 'gemini') return callGemini(system, history);
+      if (state.aiProvider === 'custom' && state.customAi.url) return callOpenAiCompat(state.customAi.url, state.customAi.key, state.customAi.model || 'qwen/qwen-2.5-72b-instruct:free', system, history);
+      return callPollinations(system, history);
     }
 
-    // Smart deterministic fallback so Anything AI always produces useful code/notes even offline
-    function generateLocalFallbackReply(userText) {
-      const lower = userText.toLowerCase();
-      const ru = state.lang === 'ru';
-      if (lower.includes('html') || lower.includes('страниц') || lower.includes('сайт') || lower.includes('лендинг') || lower.includes('page')) {
-        return (ru
-          ? 'Сгенерирован чистый минималистичный HTML-шаблон. Нажмите «Сохранить как HTML» или «Применить в файл», чтобы открыть его в симуляторе:'
-          : 'Generated a clean minimalist HTML page. Click "Save as new HTML" or "Apply to file" to preview it:') +
-          `\n\n\`\`\`html\n<!DOCTYPE html>\n<html lang="${state.lang}">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n  <title>Minimal Page — Anything</title>\n  <style>\n    * { box-sizing: border-box; margin: 0; padding: 0; }\n    body { background: #0A0A0B; color: #F4F4F6; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; padding: 48px 24px; line-height: 1.6; }\n    .container { max-width: 720px; margin: 0 auto; }\n    .label { font-family: monospace; font-size: 12px; color: #8E8E93; margin-bottom: 12px; }\n    h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 600; letter-spacing: -0.03em; margin-bottom: 16px; }\n    p { color: #8E8E93; font-size: 16px; max-width: 60ch; margin-bottom: 32px; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }\n    .item { background: #121214; border: 1px solid #232327; border-radius: 12px; padding: 20px; }\n    .item h3 { font-size: 15px; margin-bottom: 6px; }\n    .item span { font-size: 13px; color: #8E8E93; }\n  </style>\n</head>\n<body>\n  <div class="container">\n    <div class="label">ANYTHING STUDIO · 2026</div>\n    <h1>Minimalist Product Architecture</h1>\n    <p>Чистая типографика, строгая сетка и мгновенное развёртывание на GitHub Pages.</p>\n    <div class="grid">\n      <div class="item"><h3>01. Structure</h3><span>Семантический HTML5 и CSS-переменные</span></div>\n      <div class="item"><h3>02. Performance</h3><span>Нулевые зависимости и быстрый рендер</span></div>\n      <div class="item"><h3>03. Sync</h3><span>Облачное хранение данных проекта</span></div>\n    </div>\n  </div>\n</body>\n</html>\n\`\`\``;
-      }
-      return ru
-        ? 'Рекомендация по структуре проекта:\n1. Разделите логику интерфейса и данные в отдельные модули.\n2. Используйте единую сетку отступов (8px) и контрастные границы 1px.\n3. Проверьте отображение на ширине 375px и 1280px через полноэкранный симулятор.'
-        : 'Project recommendations:\n1. Separate UI state and persistence logic.\n2. Maintain a consistent 8px spacing scale and 1px hairline borders.\n3. Verify 375px mobile and 1280px desktop breakpoints in fullscreen preview.';
+    // ---- parse the reply: text outside tags = chat message, tags = actions ----
+    function cleanBody(b, keepSpace) {
+      b = String(b).replace(/^\r?\n/, '');
+      const fence = b.match(/^\s*```[A-Za-z]*\n([\s\S]*?)\n?```\s*$/);
+      if (fence) b = fence[1];
+      return keepSpace ? b.replace(/\r?\n$/, '') : b.replace(/\s+$/, '') + '\n';
     }
+
+    function parseAiReply(raw) {
+      let text = String(raw || '');
+      const actions = [];
+      text = text.replace(/<file\s+name\s*=\s*["']([^"']+)["']\s*>([\s\S]*?)<\/file>/gi, (m, name, body) => { actions.push({ type: 'file', name: name.trim(), content: cleanBody(body) }); return ''; });
+      text = text.replace(/<patch\s+name\s*=\s*["']([^"']+)["']\s*>\s*<find>([\s\S]*?)<\/find>\s*<replace>([\s\S]*?)<\/replace>\s*<\/patch>/gi, (m, name, f, r) => { actions.push({ type: 'patch', name: name.trim(), find: cleanBody(f, true), replace: cleanBody(r, true) }); return ''; });
+      text = text.replace(/<note\s+title\s*=\s*["']([^"']*)["']\s*>([\s\S]*?)<\/note>/gi, (m, title, body) => { actions.push({ type: 'note', title: title.trim(), content: body.trim() }); return ''; });
+      text = text.replace(/<card\s+title\s*=\s*["']([^"']*)["']\s*>([\s\S]*?)<\/card>/gi, (m, title, body) => { actions.push({ type: 'card', title: title.trim(), content: body.trim() }); return ''; });
+      const open = text.match(/<(file|patch)\s+name\s*=\s*["']([^"']+)["']\s*>/i);
+      if (open) { actions.push({ type: 'broken', name: open[2] }); text = text.slice(0, open.index); }
+      if (!actions.length) {
+        const fence = /```(html|css|js|javascript|json|md)?[ \t]*\n([\s\S]*?)```/i.exec(text);
+        if (fence && fence[2].trim().length > 400) {
+          let ext = (fence[1] || 'html').toLowerCase(); if (ext === 'javascript') ext = 'js';
+          actions.push({ type: 'file', name: null, ext, content: fence[2].replace(/\s+$/, '') + '\n' });
+          text = text.replace(fence[0], '');
+        }
+      }
+      return { message: text.replace(/\n{3,}/g, '\n\n').trim(), actions };
+    }
+
+    function cleanFileName(n) {
+      return String(n || '').split(/[\\/]/).pop().replace(/[^\w.\- а-яА-ЯёЁ]/g, '').trim().slice(0, 80);
+    }
+
+    function linkChatFile(chat, id) {
+      if (!Array.isArray(chat.fileIds)) chat.fileIds = [];
+      if (!chat.fileIds.includes(id)) chat.fileIds.push(id);
+    }
+
+    async function aiWriteFile(a, chat) {
+      let name = cleanFileName(a.name);
+      const open = state.currentScreen === 'viewer' ? state.files.find(f => f.id === state.viewerFileId) : null;
+      let existing = null;
+      if (!name) {
+        if (open && open.ext === (a.ext || open.ext)) existing = open;
+        else name = `page-${String(Date.now()).slice(-4)}.${a.ext || 'html'}`;
+      }
+      if (!existing) existing = state.files.find(f => f.name.toLowerCase() === name.toLowerCase());
+      if (!existing && !name.includes('.')) name += '.html';
+      const ext = existing ? existing.ext : name.split('.').pop().toLowerCase();
+      if (!TEXT_EXTS.includes(ext)) throw new Error(tr(`тип .${ext} не поддерживается`, `type .${ext} is not supported`));
+      const undoKey = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      if (existing) {
+        if (typeof existing.content !== 'string') throw new Error(tr(`«${existing.name}» не текстовый файл`, `"${existing.name}" is not a text file`));
+        AI_UNDO.set(undoKey, { kind: 'file', id: existing.id, created: false, prev: existing.content });
+        await saveRecord('files', existing.id, { content: a.content, size: a.content.length, updatedAt: Date.now() });
+        linkChatFile(chat, existing.id);
+        return { kind: 'file', id: existing.id, name: existing.name, created: false, undoKey };
+      }
+      const id = 'file-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+      AI_UNDO.set(undoKey, { kind: 'file', id, created: true });
+      await saveRecord('files', id, { id, name, ext, mime: MIME_BY_EXT[ext] || 'text/plain', size: a.content.length, content: a.content, updatedAt: Date.now() });
+      linkChatFile(chat, id);
+      return { kind: 'file', id, name, created: true, undoKey };
+    }
+
+    async function aiPatchFile(a, chat) {
+      const open = state.currentScreen === 'viewer' ? state.files.find(f => f.id === state.viewerFileId) : null;
+      const name = cleanFileName(a.name);
+      const f = state.files.find(x => x.name.toLowerCase() === name.toLowerCase()) || open;
+      if (!f || typeof f.content !== 'string') return { error: tr(`Файл «${name}» не найден для правки`, `File "${name}" not found for the edit`) };
+      const parts = f.content.split(a.find);
+      if (parts.length < 2) return { error: tr(`В «${f.name}» не найден фрагмент для замены`, `Text to replace was not found in "${f.name}"`) };
+      if (parts.length > 2) return { error: tr(`В «${f.name}» фрагмент для замены встречается несколько раз`, `Text to replace occurs several times in "${f.name}"`) };
+      const next = parts[0] + a.replace + parts[1];
+      const undoKey = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      AI_UNDO.set(undoKey, { kind: 'file', id: f.id, created: false, prev: f.content });
+      await saveRecord('files', f.id, { content: next, size: next.length, updatedAt: Date.now() });
+      linkChatFile(chat, f.id);
+      return { kind: 'file', id: f.id, name: f.name, created: false, undoKey };
+    }
+
+    async function applyAiActions(actions, chat) {
+      const applied = [], problems = [];
+      for (const a of actions) {
+        try {
+          if (a.type === 'broken') problems.push(tr(`Файл «${a.name}» пришёл не полностью, изменения не применены`, `File "${a.name}" arrived incomplete, nothing was applied`));
+          else if (a.type === 'file') applied.push(await aiWriteFile(a, chat));
+          else if (a.type === 'patch') { const r = await aiPatchFile(a, chat); if (r.error) problems.push(r.error); else applied.push(r); }
+          else if (a.type === 'note') {
+            const id = 'note-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+            const undoKey = 'u' + id;
+            AI_UNDO.set(undoKey, { kind: 'note', id });
+            await saveRecord('notes', id, { id, title: a.title || tr('Заметка ИИ', 'AI note'), content: a.content, updatedAt: Date.now() });
+            applied.push({ kind: 'note', id, name: a.title || tr('Заметка', 'Note'), created: true, undoKey });
+          } else if (a.type === 'card') {
+            const id = 'card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+            const undoKey = 'u' + id;
+            AI_UNDO.set(undoKey, { kind: 'card', id });
+            const maxX = state.boardCards.reduce((m, c) => Math.max(m, c.x || 0), -288);
+            await saveRecord('boardCards', id, { id, type: 'text', title: a.title || tr('Заметка', 'Note'), content: a.content, fileId: null, x: Math.max(40, maxX + 288), y: 40, shade: 'base' });
+            applied.push({ kind: 'card', id, name: a.title || tr('Карточка', 'Card'), created: true, undoKey });
+          }
+        } catch (e) { problems.push(e.message || String(e)); }
+      }
+      return { applied, problems };
+    }
+
+    function refreshAfterApply(applied, source) {
+      renderRecentList(); updateHomeStats();
+      if (state.currentScreen === 'files') renderFiles();
+      if (state.currentScreen === 'notes') renderNotes();
+      if (state.currentScreen === 'board') renderBoard();
+      const files = applied.filter(a => a.kind === 'file');
+      if (!files.length) return;
+      const openId = state.currentScreen === 'viewer' ? state.viewerFileId : null;
+      const touchedOpen = files.find(a => a.id === openId);
+      if (touchedOpen) { openFileViewer(openId); return; }
+      if (source === 'full' || (source === 'side' && ['viewer', 'files'].includes(state.currentScreen))) {
+        openFileViewer(files[0].id);
+        if (window.innerWidth >= 1100) toggleAiSidePanel(true);
+      } else {
+        showToast(tr(`Готово: ${files[0].name}`, `Done: ${files[0].name}`));
+      }
+    }
+
+    function pushChatMessage(chat, msg) {
+      chat.messages.push(msg);
+      chat.messages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      chat.updatedAt = Date.now();
+      saveLocalWorkspace();
+      debouncedCloudPush();
+    }
+
+    window.sendPresetPrompt = function (source, text) {
+      document.getElementById(source === 'full' ? 'fullAiInput' : 'sideAiInput').value = text;
+      sendAiMessage(source);
+    };
+
+    window.sendAiMessage = async function (source) {
+      if (state.aiBusy) return;
+      const inputId = source === 'full' ? 'fullAiInput' : (source === 'board' ? 'boardAiInput' : 'sideAiInput');
+      const inputEl = document.getElementById(inputId);
+      const userText = inputEl.value.trim();
+      if (!userText) return;
+      inputEl.value = '';
+
+      const chat = activeChat();
+      if (!chat.title) chat.title = snippet(userText, 40);
+      const now = Date.now();
+      pushChatMessage(chat, { id: 'msg-' + now + '-' + Math.random().toString(36).slice(2, 5), role: 'user', text: userText, createdAt: now });
+      setAiBusy(true); renderChatSelects(); renderAiMessages(); updateHomeStats(); showTyping(true);
+
+      let reply = null, errMsg = null;
+      try {
+        reply = await callAiModel(buildSystemPrompt(userText), buildHistory(chat));
+      } catch (e) {
+        errMsg = e && e.name === 'AbortError' ? tr('время ожидания истекло', 'request timed out') : ((e && e.message) || String(e));
+      }
+
+      let text = '', applied = [];
+      if (errMsg) {
+        text = tr('Не удалось получить ответ: ', 'Could not get a reply: ') + errMsg;
+      } else {
+        const parsed = parseAiReply(reply.text);
+        const r = await applyAiActions(parsed.actions, chat);
+        applied = r.applied;
+        text = parsed.message;
+        if (!text && applied.length) text = tr('Готово. Проверь результат.', 'Done. Check the result.');
+        if (reply.truncated) r.problems.push(tr('ответ обрезан лимитом длины', 'the reply was cut off by the length limit'));
+        if (r.problems.length) text += (text ? '\n\n' : '') + r.problems.map(p => '— ' + p).join('\n');
+        if (!text) text = tr('Пустой ответ. Попробуйте переформулировать.', 'Empty reply. Try rephrasing.');
+      }
+      const t2 = Date.now() + 1;
+      pushChatMessage(chat, { id: 'msg-' + t2 + '-' + Math.random().toString(36).slice(2, 5), role: 'assistant', text, applied, error: !!errMsg, createdAt: t2 });
+      setAiBusy(false); showTyping(false); renderChatSelects(); renderAiMessages(); updateHomeStats();
+      if (applied.length) refreshAfterApply(applied, source);
+    };
+
+    window.undoAiApply = async function (msgId, idx) {
+      const chat = state.chats.find(c => c.messages.some(m => m.id === msgId));
+      const msg = chat && chat.messages.find(m => m.id === msgId);
+      const a = msg && msg.applied && msg.applied[idx];
+      const u = a && AI_UNDO.get(a.undoKey);
+      if (!u) return;
+      if (u.kind === 'file') {
+        if (u.created) { await deleteRecord('files', u.id); if (state.viewerFileId === u.id) { state.viewerFileId = null; navigateTo('files'); } }
+        else {
+          await saveRecord('files', u.id, { content: u.prev, size: u.prev.length, updatedAt: Date.now() });
+          if (state.currentScreen === 'viewer' && state.viewerFileId === u.id) openFileViewer(u.id);
+        }
+      } else if (u.kind === 'note') await deleteRecord('notes', u.id);
+      else if (u.kind === 'card') await deleteRecord('boardCards', u.id);
+      a.undone = true;
+      AI_UNDO.delete(a.undoKey);
+      saveLocalWorkspace(); debouncedCloudPush();
+      renderAiMessages(); renderRecentList(); updateHomeStats();
+      if (state.currentScreen === 'files') renderFiles();
+      if (state.currentScreen === 'board') renderBoard();
+      if (state.currentScreen === 'notes') renderNotes();
+      showToast(tr('Изменение отменено', 'Change undone'));
+    };
 
     function renderAiMessages() {
-      const containers = [document.getElementById('fullAiMessages'), document.getElementById('sideAiMessages')];
-      const html = state.aiMessages.length === 0
+      const containers = [document.getElementById('fullAiMessages'), document.getElementById('sideAiMessages'), document.getElementById('boardAiMessages')];
+      const msgs = activeChat().messages;
+      const html = msgs.length === 0
         ? `<div class="h-full flex flex-col items-center justify-center text-center p-6" style="color: var(--text-muted);">
-             <p class="text-xs">${state.lang === 'ru' ? 'Сформулируйте задачу для Anything AI — генерация HTML/CSS/JS, разбор кода или работа с заметками.' : 'Ask Anything AI to generate HTML/CSS/JS, review code, or summarize notes.'}</p>
+             <p class="text-xs max-w-xs">${tr('Опишите, что нужно сделать. Например: «сделай сайт про шахматы: как начинать партию за белых и за чёрных». ИИ видит ваши файлы, заметки и доску, сам внесёт изменения и напишет, что проверить.', 'Describe what you need, for example: "make a chess site about opening as white and as black". The AI sees your files, notes and board, applies the changes itself and tells you what to check.')}</p>
            </div>`
-        : state.aiMessages.map((m, idx) => {
+        : msgs.map((m) => {
             const isUser = m.role === 'user';
-            const codeMatch = !isUser ? m.text.match(/```(?:html|css|js|javascript)?\n([\s\S]*?)```/) : null;
-            let actions = '';
-            if (!isUser) {
-              actions = `<div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t" style="border-color: var(--border-hairline);">`;
-              if (codeMatch) {
-                if (state.viewerFileId) {
-                  actions += `<button onclick="applyAiCodeToCurrent(${idx})" class="px-2.5 py-1 text-[11px] btn-accent">${i18n[state.lang].applyCodeBtn}</button>`;
-                }
-                actions += `<button onclick="saveAiCodeAsNewHtml(${idx})" class="px-2.5 py-1 text-[11px] btn-ghost">${i18n[state.lang].saveHtmlBtn}</button>`;
-              }
-              actions += `<button onclick="insertAiToNote(${idx})" class="px-2.5 py-1 text-[11px] btn-ghost">${i18n[state.lang].insertNoteBtn}</button>`;
-              actions += `<button onclick="addAiToBoard(${idx})" class="px-2.5 py-1 text-[11px] btn-ghost">${i18n[state.lang].addBoardBtn}</button>`;
-              actions += `</div>`;
+            let extra = '';
+            if (!isUser && m.applied && m.applied.length) {
+              extra = '<div class="ai-applied">' + m.applied.map((a, i) => {
+                const verb = a.undone ? tr('отменено', 'undone') : (a.created ? tr('создан', 'created') : tr('изменён', 'updated'));
+                const canOpen = a.kind === 'file' && !a.undone && state.files.some(f => f.id === a.id);
+                const canUndo = !a.undone && AI_UNDO.has(a.undoKey);
+                return `<div class="ai-applied-row"><span class="ai-applied-name">${escapeHtml(a.name)}</span><span style="color: var(--text-muted);">${verb}</span><span class="ai-applied-act">`
+                  + (canOpen ? `<button onclick="openFileViewer('${a.id}')" class="px-2 py-0.5 text-[11px] btn-ghost">${tr('Открыть', 'Open')}</button>` : '')
+                  + (canUndo ? `<button onclick="undoAiApply('${m.id}', ${i})" class="px-2 py-0.5 text-[11px] btn-subtle">${tr('Отменить', 'Undo')}</button>` : '')
+                  + `</span></div>`;
+              }).join('') + '</div>';
+            } else if (!isUser && m.error) {
+              extra = `<div class="ai-applied"><div class="ai-applied-row"><button onclick="navigateTo('settings')" class="px-2 py-0.5 text-[11px] btn-ghost">${tr('Настройки ИИ', 'AI settings')}</button></div></div>`;
+            } else if (!isUser) {
+              extra = `<div class="ai-applied"><div class="ai-applied-row"><span class="ai-applied-act" style="margin-left:0">`
+                + `<button onclick="insertAiToNote(${msgs.indexOf(m)})" class="px-2 py-0.5 text-[11px] btn-subtle">${i18n[state.lang].insertNoteBtn}</button>`
+                + `<button onclick="addAiToBoard(${msgs.indexOf(m)})" class="px-2 py-0.5 text-[11px] btn-subtle">${i18n[state.lang].addBoardBtn}</button></span></div></div>`;
             }
-
             return `
               <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
-                <div class="max-w-[90%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed border" style="${isUser
+                <div class="max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed border" style="${isUser
                   ? 'background: var(--bg-elevated); border-color: var(--border-strong); color: var(--text-primary);'
-                  : 'background: var(--bg-surface); border-color: var(--border-hairline); color: var(--text-primary);'}">
+                  : 'background: var(--bg-surface); border-color: var(--border-hairline); color: ' + (m.error ? 'var(--text-muted)' : 'var(--text-primary)') + ';'}">
                   <div class="whitespace-pre-wrap break-words">${formatAiText(m.text)}</div>
-                  ${actions}
+                  ${extra}
                 </div>
               </div>
             `;
@@ -3252,6 +3930,7 @@ document.body.appendChild(node);`
         c.innerHTML = html;
         c.scrollTop = c.scrollHeight;
       });
+      if (state.aiBusy) showTyping(true);
     }
 
     function formatAiText(text) {
@@ -3313,7 +3992,7 @@ document.body.appendChild(node);`
       document.querySelectorAll('.ai-typing').forEach(el => el.remove());
       if (!show) return;
       const el = `<div class="ai-typing flex justify-start"><div class="px-3 py-2 rounded-xl border text-[11px] font-mono" style="background: var(--bg-surface); border-color: var(--border-hairline); color: var(--text-muted);">...</div></div>`;
-      ['fullAiMessages', 'sideAiMessages'].forEach(id => {
+      ['fullAiMessages', 'sideAiMessages', 'boardAiMessages'].forEach(id => {
         const c = document.getElementById(id);
         if (c) { c.insertAdjacentHTML('beforeend', el); c.scrollTop = c.scrollHeight; }
       });
@@ -3373,16 +4052,15 @@ document.body.appendChild(node);`
 
     window.setAiProvider = function(prov, persist = true) {
       state.aiProvider = prov;
+      document.getElementById('geminiFields').classList.toggle('hidden', prov !== 'gemini');
       document.getElementById('customAiFields').classList.toggle('hidden', prov !== 'custom');
-      const b1 = document.getElementById('aiProvBuiltin');
-      const b2 = document.getElementById('aiProvCustom');
-      if (b1 && b2) {
-        b1.className = `flex-1 py-2 px-3 text-xs transition ${prov === 'builtin' ? 'btn-accent' : 'btn-ghost'}`;
-        b2.className = `flex-1 py-2 px-3 text-xs transition ${prov === 'custom' ? 'btn-accent' : 'btn-ghost'}`;
-      }
+      [['aiProvBuiltin', 'builtin'], ['aiProvGemini', 'gemini'], ['aiProvCustom', 'custom']].forEach(([id, p]) => {
+        const b = document.getElementById(id);
+        if (b) b.className = `flex-1 py-2 px-3 text-xs transition ${prov === p ? 'btn-accent' : 'btn-ghost'}`;
+      });
       document.getElementById('aiEngineLabel').textContent = prov === 'builtin'
         ? 'Free Open Gateway'
-        : (state.customAi.model || 'Custom API');
+        : (prov === 'gemini' ? (state.gemini.model || 'Gemini') : (state.customAi.model || 'Custom API'));
       if (persist) savePrefs();
     };
 
@@ -3391,8 +4069,33 @@ document.body.appendChild(node);`
       state.customAi.model = document.getElementById('customAiModel').value.trim();
       state.customAi.key = document.getElementById('customAiKey').value.trim();
       setAiProvider('custom', true);
-      showToast(state.lang === 'ru' ? 'Настройки сохранены' : 'Settings saved');
+      showToast(tr('Настройки сохранены', 'Settings saved'));
     };
+
+    window.saveGeminiSettings = function() {
+      state.gemini.key = document.getElementById('geminiKey').value.trim();
+      state.gemini.model = document.getElementById('geminiModel').value.trim() || 'gemini-3.8-flash';
+      setAiProvider('gemini', true);
+      showToast(tr('Gemini подключён', 'Gemini connected'));
+    };
+
+    window.testAiConnection = async function() {
+      const out = document.getElementById('aiTestResult');
+      out.textContent = tr('Проверяю…', 'Testing…');
+      try {
+        const r = await callAiModel('Reply with the single word OK.', [{ role: 'user', text: 'ping' }]);
+        out.textContent = tr('Связь есть. Ответ: ', 'Connected. Reply: ') + snippet(r.text.trim(), 40);
+      } catch (e) {
+        out.textContent = tr('Ошибка: ', 'Error: ') + (e && e.message ? e.message : e);
+      }
+    };
+
+    function applyTr() {
+      document.querySelectorAll('[data-ru]').forEach(el => {
+        const v = state.lang === 'ru' ? el.dataset.ru : el.dataset.en;
+        if (el.dataset.trAttr) el.setAttribute(el.dataset.trAttr, v); else el.textContent = v;
+      });
+    }
 
     // ==================== UTILITIES ====================
     window.closeModal = function(id) { document.getElementById(id).classList.add('hidden'); };
@@ -3483,10 +4186,12 @@ document.body.appendChild(node);`
       const _lang = window.setLanguage;
       window.setLanguage = function () {
         const r = _lang.apply(this, arguments);
-        inkUpdateUI();
+        inkUpdateUI(); applyTr(); renderChatSelects(); renderAiMessages();
         return r;
       };
       inkInit();
+      applyTr();
+      renderChatSelects();
     })();
 
     // ==================== BOOTSTRAP ====================
